@@ -1,0 +1,85 @@
+#!/bin/sh -e 
+
+echo "pobieram niezbędne pakiety z serwera debian, trochę to zajmie "
+echo " oscam jej@n 11823 icam pcsc"
+echo " "
+echo " "
+echo " "
+echo " "
+
+apt install -y unzip openssl vsftpd libftdi1 pcscd openssh-server
+
+sed -i 's|\#PermitRootLogin|PermitRootLogin |'  /etc/ssh/sshd_config
+sed -i 's|prohibit-password|yes|'  /etc/ssh/sshd_config
+sed -i 's|\#write_enable=YES|write_enable=YES|'  /etc/vsftpd.conf
+sed -i 's|root|none|' /etc/ftpusers
+
+rm -f /tmp/debian_services64.zip
+
+openssl_version=$(openssl version)
+
+if expr "${openssl_version}" : 'OpenSSL 3.*' > /dev/null; then
+    ssl=ssl30
+elif expr "${openssl_version}" : 'OpenSSL 1.1.*' > /dev/null; then
+    ssl=ssl111
+else
+    echo "Unknown ssl"
+    exit 1
+fi
+
+cpu_arch=$(uname -m)
+
+if [[ $cpu_arch == "x86_64" ]]; then
+    CPU=64
+else
+    CPU=32
+fi
+
+echo "OpenSSL Version: $ssl"
+echo "CPU: $CPU"
+
+echo "Downloading oscam configuration"
+wget http://s4aupdater.one.pl/wyse/debian_services64.zip -P /tmp
+
+echo " "
+echo " "
+echo " "
+echo " "
+echo " "
+echo  "rozpakowuję pliki i je instaluję"
+echo " "
+
+unzip -o /tmp/debian_services64.zip  -d /
+chmod a+rwx /etc/rc.local
+
+echo " "
+echo " "
+echo " "
+echo " "
+echo " "
+echo  "Downloading oscam ..."
+echo " "
+
+wget "http://s4aupdater.one.pl/wyse/oscam$CPU-$ssl" -P /usr/sbin
+
+chmod a+rwx /usr/sbin/osca*
+#chmod a+rwx /usr/sbin
+chmod a+rwx /etc/oscam
+#restartuję serwisy
+
+
+systemctl start rc-local
+systemctl enable rc-local
+systemctl restart ssh.service
+systemctl restart vsftpd.service
+adres=$(ip route get 8.8.8.8 | grep -oP 'src \K[^ ]+')
+
+echo " "
+echo " "
+echo " "
+echo "plki można wgrywać przez FTP i SCP jako root"
+echo " "
+echo "oscam przez webif  http://$adres:8888"
+echo "oscam w katalogu /usr/sbin  "
+echo "konfigi oscam w katalogu /etc/oscam  "
+echo " "
